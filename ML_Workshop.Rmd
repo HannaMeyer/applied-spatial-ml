@@ -65,9 +65,13 @@ predictors <- c("bio_1", "bio_4", "bio_5", "bio_6",
 # to use the data for model training we have to get rid of the geometry column
 trainDat <- st_drop_geometry(splotdata)
 
+
 model <- train(trainDat[,predictors],
                trainDat$Species_richness,
-               method="rf")
+               method="ranger",
+               importance = "impurity", # optional: for variable importance
+               num.trees = 50) #optional: reduce number of trees -> faster
+
 ```
 
 
@@ -118,8 +122,12 @@ ctrl <- trainControl(method="cv",
 
 model <- train(trainDat[,predictors],
                trainDat$Species_richness,
-               method="rf",
+               method="ranger",
+               num.trees = 50,
+               importance = "impurity",
                trControl = ctrl)
+
+
 ```
 
 
@@ -147,15 +155,18 @@ knndm_folds = knndm(tpoints = splotdata,
                     modeldomain = modeldomain, 
                     k = 5)
 plot(knndm_folds,stat="density")+ scale_x_log10(labels=round)
+
 ctrl_knndm <- trainControl(method="cv",
                      index = knndm_folds$indx_train,
                      indexOut = knndm_folds$indx_test,
                      savePredictions = "final")
 
 model <- train(trainDat[,predictors],
-                   trainDat$Species_richness,
-                   method="rf",
-                   trControl=ctrl_knndm)
+               trainDat$Species_richness,
+               method="ranger",
+               num.trees = 50,
+               importance = "impurity",
+               trControl=ctrl_knndm)
 global_validation(model)
 plot(model$pred$pred,model$pred$obs)
 ```
@@ -183,15 +194,20 @@ ffs is doing this job by first training models using all possible pairs of two p
 
 So let's run the ffs on our case study using R² as a metric to select the optimal variables. This process will take 1-2 minutes...
 
-```{r, message = FALSE, warning=FALSE}
+```{r, message = FALSE, warning=FALSE, results='hide'}
 
 ffsmodel <- ffs(trainDat[,predictors],
                 trainDat$Species_richness,
-                method="rf", 
-                tuneGrid=data.frame("mtry"=2), # no mtry tuning to save time
-                ntree=50, # reduce size of the model to save time
+                method="ranger",
+                num.trees = 50,
+                importance = "impurity",
                 trControl=ctrl_knndm,
-                verbose=FALSE)
+                verbose=FALSE,
+                earlyStopping = FALSE)
+
+```
+
+```{r, message = FALSE, warning=FALSE}
 ffsmodel
 ffsmodel$selectedvars
 global_validation(ffsmodel)
